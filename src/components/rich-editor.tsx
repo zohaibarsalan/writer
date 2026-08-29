@@ -93,7 +93,7 @@ const editorTheme = {
   list: {
     ul: "my-[0.9em] list-none space-y-1.5 p-0 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)]",
     ulDepth: [
-      "[&>li:not(.writer-nested-list-item)::before]:content-['•']",
+      "[&>li:not(.writer-nested-list-item)::before]:content-['•'] [&>li:not(.writer-nested-list-item)::before]:text-[18px] [&>li:not(.writer-nested-list-item)::before]:leading-[1.5]",
       "[&>li:not(.writer-nested-list-item)::before]:content-['◦']",
       "[&>li:not(.writer-nested-list-item)::before]:content-['▪']",
       "[&>li:not(.writer-nested-list-item)::before]:content-['▫']",
