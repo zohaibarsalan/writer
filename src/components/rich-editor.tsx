@@ -91,10 +91,10 @@ const editorTheme = {
   quote: "my-[1.1em] border-l border-[var(--writer-border-strong)] pl-4 text-[15.5px] leading-[1.8] text-[var(--writer-quote)] italic",
   code: "my-[1.15em] block overflow-x-auto border border-[var(--writer-border)] bg-[var(--writer-code)] px-4 py-3 font-mono text-[13px] leading-[1.7] tracking-[0.01em] text-[var(--writer-fg)] [tab-size:2]",
   list: {
-    ul: "my-[0.9em] list-outside list-disc space-y-1.5 pl-10 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)]",
-    ol: "my-[0.9em] list-outside list-decimal space-y-1.5 pl-10 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)] marker:[font-variant-numeric:tabular-nums]",
-    listitem: "pl-1.5",
-    nested: { listitem: "list-none" },
+    ul: "my-[0.9em] list-none space-y-1.5 p-0 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] [&>li:not(.writer-nested-list-item)::before]:content-['•']",
+    ol: "my-[0.9em] list-none space-y-1.5 p-0 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] [&>li:not(.writer-nested-list-item)::before]:content-[attr(value)'.']",
+    listitem: "relative pl-10 before:absolute before:left-0 before:top-0 before:w-7 before:text-left before:text-[var(--writer-muted)] before:[font-variant-numeric:tabular-nums]",
+    nested: { listitem: "writer-nested-list-item before:hidden" },
   },
   text: {
     bold: "font-semibold text-[var(--writer-fg-strong)]",
