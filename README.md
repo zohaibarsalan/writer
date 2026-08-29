@@ -2,7 +2,7 @@
 
 A tiny local-first scratchpad for getting ideas down without opening a full notes app.
 
-The writing surface is deliberately boring: a native uncontrolled `<textarea>`, no toolbar, no renderer, no account, and no network dependency while writing.
+Writer stays almost completely out of the way: no account, no backend, no renderer mode, and no permanent formatting toolbar. The page is the editor; everything else is behind keyboard shortcuts.
 
 ## Local development
 
@@ -15,34 +15,59 @@ Writer runs at `http://localhost:7600`.
 
 ## Shortcuts
 
-- `⌘N` / `Ctrl+N` — create a new note
-- `⌘P` / `Ctrl+P` — switch between local notes
-- `⌘S` / `Ctrl+S` — force an immediate save
-- `⌘⇧S` / `Ctrl+Shift+S` — export the current note as `.txt`
+Press `⌘/` (`Ctrl+/`) inside Writer for the full shortcut sheet.
+
+Core shortcuts:
+
+- `⌘N` — new note
+- `⌘P` — switch notes
+- `⌘S` — save immediately
+- `⌘⇧S` — export Markdown
+- `⌘B` / `⌘I` / `⌘U` — bold / italic / underline
+- `⌘E` — inline code
+- `⌘⌥1` / `2` / `3` — heading 1 / 2 / 3
+- `⌘⌥Q` — block quote
+- `⌘⌥C` — code block
+- `⌘⇧7` / `⌘⇧8` — numbered / bullet list
+
+Markdown shortcuts also transform into real rich blocks while typing: `# `, `## `, `### `, `> `, triple backticks, `- `, and `1. `.
 
 ## Storage model
 
-Notes are persisted locally in IndexedDB. `localStorage` is only used to remember the currently active note ID.
+Notes are persisted locally in IndexedDB. `localStorage` only remembers the active note ID.
+
+Each note stores:
+
+- serialized Lexical editor state for exact rich-text restoration
+- Markdown for portable export/fallback
+- plain text for titles, searching, previews, and stats
+
+Existing plain-text notes are migrated into the rich editor when opened.
 
 There is no backend, account system, cloud sync, or analytics in the writing path.
 
-## Architecture
+## Performance model
+
+The rich editor uses Lexical. Writer does not mirror the document into React component state.
+
+On each edit, Writer keeps Lexical's immutable `EditorState` snapshot in a ref and updates the tiny status-bar stats directly. Markdown and JSON serialization are deferred until the debounced autosave runs, then pushed into `requestIdleCallback` when the browser supports it. Keystrokes therefore do not wait on IndexedDB or serialization work.
+
+## Stack
 
 - Next.js App Router
 - React 19
 - Tailwind CSS v4
+- Lexical
 - Geist Mono
 - native browser IndexedDB
-- uncontrolled textarea for the text buffer
-
-The editor does not mirror its contents into React state. Keystrokes stay in the DOM text buffer and saves are debounced into IndexedDB, keeping typing independent from React rendering.
 
 ## Main files
 
-- `src/components/writer.tsx` — editor, autosave, shortcuts, hidden note switcher
-- `src/lib/db.ts` — IndexedDB note storage
+- `src/components/writer.tsx` — note lifecycle, autosave, shortcuts, stats, dialogs
+- `src/components/rich-editor.tsx` — Lexical editor, rich blocks, Markdown transforms
+- `src/lib/db.ts` — IndexedDB storage and note metadata
 - `src/app/page.tsx` — app entry
-- `src/app/globals.css` — Tailwind import and minimal global reset
+- `src/app/globals.css` — Tailwind import and minimal globals
 
 ## Planned deployment
 

@@ -1,6 +1,8 @@
 export type NoteRecord = {
   id: string;
   content: string;
+  plainText?: string;
+  editorState?: string;
   title: string;
   createdAt: number;
   updatedAt: number;
@@ -52,7 +54,13 @@ export function deriveTitle(content: string): string {
   const firstLine = content
     .split("\n")
     .map((line) => line.trim())
-    .find(Boolean);
+    .find(Boolean)
+    ?.replace(/^#{1,6}\s+/, "")
+    .replace(/^>\s+/, "")
+    .replace(/^[-*+]\s+/, "")
+    .replace(/^\d+[.)]\s+/, "")
+    .replace(/^[`*_~]+|[`*_~]+$/g, "")
+    .trim();
 
   if (!firstLine) return "Untitled";
   return firstLine.length > 64 ? `${firstLine.slice(0, 61).trimEnd()}…` : firstLine;
@@ -63,6 +71,7 @@ export function createNoteRecord(content = ""): NoteRecord {
   return {
     id: crypto.randomUUID(),
     content,
+    plainText: content,
     title: deriveTitle(content),
     createdAt: now,
     updatedAt: now,
@@ -70,9 +79,10 @@ export function createNoteRecord(content = ""): NoteRecord {
 }
 
 export async function saveNote(note: NoteRecord): Promise<NoteRecord> {
+  const titleSource = note.plainText ?? note.content;
   const next: NoteRecord = {
     ...note,
-    title: deriveTitle(note.content),
+    title: deriveTitle(titleSource),
     updatedAt: Date.now(),
   };
 
