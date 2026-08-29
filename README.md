@@ -34,6 +34,7 @@ On macOS the primary modifier is `Cmd`; on Windows/Linux it is `Ctrl`. The short
 - `Mod+Alt+Q` — block quote
 - `Mod+Alt+C` — code block
 - `Mod+Shift+7/8` — numbered / bullet list
+- `Tab` / `Shift+Tab` — indent / outdent list items, up to five visible levels
 
 ## Deliberately limited Markdown
 

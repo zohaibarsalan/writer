@@ -2,6 +2,7 @@
 
 import { $createCodeNode, CodeHighlightNode, CodeNode } from "@lexical/code";
 import {
+  $isListItemNode,
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
   ListItemNode,
@@ -42,14 +43,19 @@ import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  COMMAND_PRIORITY_HIGH,
   FORMAT_TEXT_COMMAND,
+  KEY_TAB_COMMAND,
   type EditorState,
   type LexicalEditor,
+  type LexicalNode,
   type TextFormatType,
 } from "lexical";
 import { useEffect } from "react";
 
 export const LOAD_NOTE_TAG = "writer-load-note";
+
+const MAX_LIST_DEPTH = 5;
 
 export type EditorStats = {
   words: number;
@@ -85,8 +91,8 @@ const editorTheme = {
   quote: "my-[1.1em] border-l border-[var(--writer-border-strong)] pl-4 text-[15.5px] leading-[1.8] text-[var(--writer-quote)] italic",
   code: "my-[1.15em] block overflow-x-auto border border-[var(--writer-border)] bg-[var(--writer-code)] px-4 py-3 font-mono text-[13px] leading-[1.7] tracking-[0.01em] text-[var(--writer-fg)] [tab-size:2]",
   list: {
-    ul: "my-[0.9em] list-disc space-y-1.5 pl-7 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)]",
-    ol: "my-[0.9em] list-decimal space-y-1.5 pl-8 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)] marker:[font-variant-numeric:tabular-nums]",
+    ul: "my-[0.9em] list-outside list-disc space-y-1.5 pl-9 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)]",
+    ol: "my-[0.9em] list-outside list-decimal space-y-1.5 pl-10 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)] marker:[font-variant-numeric:tabular-nums]",
     listitem: "pl-0.5",
     nested: { listitem: "list-none" },
   },
@@ -104,6 +110,43 @@ function EditorBridge({ onReady }: { onReady: (editor: LexicalEditor) => void })
   useEffect(() => {
     onReady(editor);
   }, [editor, onReady]);
+
+  return null;
+}
+
+function ListIndentationPlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() =>
+    editor.registerCommand(
+      KEY_TAB_COMMAND,
+      (event) => {
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection)) return false;
+
+        let node: LexicalNode | null = selection.anchor.getNode();
+        while (node && !$isListItemNode(node)) {
+          node = node.getParent();
+        }
+
+        if (!$isListItemNode(node)) return false;
+
+        event.preventDefault();
+        const indent = node.getIndent();
+
+        if (event.shiftKey) {
+          if (indent > 0) node.setIndent(indent - 1);
+          return true;
+        }
+
+        if (indent < MAX_LIST_DEPTH - 1) {
+          node.setIndent(indent + 1);
+        }
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    ),
+  [editor]);
 
   return null;
 }
@@ -156,7 +199,8 @@ export function RichEditor({
           ErrorBoundary={LexicalErrorBoundary}
         />
         <HistoryPlugin />
-        <ListPlugin />
+        <ListPlugin hasStrictIndent />
+        <ListIndentationPlugin />
         <MarkdownShortcutPlugin transformers={WRITER_TRANSFORMERS} />
         <OnChangePlugin
           ignoreSelectionChange

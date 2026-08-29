@@ -73,6 +73,8 @@ const blockShortcutRows: readonly ShortcutRow[] = [
   ["Code block", ["mod", "alt", "C"]],
   ["Numbered list", ["mod", "shift", "7"]],
   ["Bullet list", ["mod", "shift", "8"]],
+  ["Indent list item", ["Tab"]],
+  ["Outdent list item", ["shift", "Tab"]],
 ];
 
 const markdownRows = [
@@ -634,7 +636,7 @@ export function Writer() {
               <div className="grid border-y border-[var(--writer-border-soft)] text-[10px]">
                 <AboutRow label="Storage" value="IndexedDB · this browser" />
                 <AboutRow label="Network" value="none in the writing path" />
-                <AboutRow label="Formatting" value="H1–H3 · quote · code · lists · inline" />
+                <AboutRow label="Formatting" value="H1–H3 · quote · code · lists ×5 · inline" />
                 <AboutRow label="Autosave" value="320ms debounce + idle write" />
               </div>
               <button type="button" onClick={() => cycleThemeMode()} className="flex w-full items-center justify-between border border-[var(--writer-border)] bg-[var(--writer-surface-2)] px-3 py-2 text-left transition-colors hover:bg-[var(--writer-hover)]">
