@@ -2,7 +2,7 @@
 
 import { type EditorState, type LexicalEditor } from "lexical";
 import {
-  ArrowBigUp,
+  ArrowUp,
   Command,
   CornerDownLeft,
   Delete,
@@ -165,8 +165,8 @@ export function Writer() {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const appShortcutRows = useMemo<readonly ShortcutRow[]>(() => [
-    ["About Writer", ["mod", "alt", "A"]],
-    [`Cycle theme · ${themeMode}`, ["mod", "alt", "T"]],
+    ["About Writer", ["mod", ";"]],
+    [`Cycle theme · ${themeMode}`, ["mod", "\\"]],
   ], [themeMode]);
 
   const filteredNotes = useMemo(() => {
@@ -375,7 +375,8 @@ export function Writer() {
       if (key === "k" && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
-        void openSwitcher();
+        if (switcherOpen) closeSwitcher();
+        else void openSwitcher();
         return;
       }
 
@@ -386,15 +387,15 @@ export function Writer() {
         return;
       }
 
-      if (event.altKey && key === "a") {
+      if (event.key === ";" && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         setSwitcherOpen(false);
         setShortcutsOpen(false);
-        setAboutOpen(true);
+        setAboutOpen((open) => !open);
         return;
       }
 
-      if (event.altKey && key === "t") {
+      if (event.key === "\\" && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         cycleThemeMode();
         return;
@@ -460,7 +461,7 @@ export function Writer() {
 
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [aboutOpen, closeOverlays, createNewNote, exportCurrent, openSwitcher, persistCurrent, shortcutsOpen, switcherOpen]);
+  }, [aboutOpen, closeOverlays, closeSwitcher, createNewNote, exportCurrent, openSwitcher, persistCurrent, shortcutsOpen, switcherOpen]);
 
   useEffect(() => {
     const flush = () => {
@@ -695,23 +696,23 @@ function ShortcutGroup({ title, rows, platform }: { title: string; rows: readonl
 
 function ShortcutKeycaps({ platform, tokens }: { platform: Platform; tokens: readonly ShortcutToken[] }) {
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex items-center gap-0.5">
       {tokens.map((token, index) => <Keycap key={`${token}-${index}`} platform={platform} token={token} />)}
     </span>
   );
 }
 
 function Keycap({ platform, token }: { platform: Platform; token: ShortcutToken }) {
-  const iconClass = "size-3";
+  const iconClass = "size-2.5";
   let content: React.ReactNode = token;
   if (token === "mod") content = platform === "mac" ? <Command className={iconClass} strokeWidth={1.55} /> : "Ctrl";
   else if (token === "alt") content = platform === "mac" ? <Option className={iconClass} strokeWidth={1.55} /> : "Alt";
-  else if (token === "shift") content = <ArrowBigUp className={iconClass} strokeWidth={1.5} />;
+  else if (token === "shift") content = <ArrowUp className={iconClass} strokeWidth={1.6} />;
   else if (token === "enter") content = <CornerDownLeft className={iconClass} strokeWidth={1.5} />;
   else if (token === "backspace") content = <Delete className={iconClass} strokeWidth={1.5} />;
 
   return (
-    <kbd className="inline-flex min-h-5 min-w-5 items-center justify-center border border-[var(--writer-border-strong)] bg-[var(--writer-surface-2)] px-1.5 text-[9px] leading-none text-[var(--writer-fg-soft)]">
+    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center border border-[var(--writer-border-strong)] bg-[var(--writer-surface-2)] px-1 text-[8px] leading-none text-[var(--writer-fg-soft)]">
       {content}
     </kbd>
   );
