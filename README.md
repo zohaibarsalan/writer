@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Writer
 
-## Getting Started
+A tiny local-first scratchpad for getting ideas down without opening a full notes app.
 
-First, run the development server:
+The writing surface is deliberately boring: a native uncontrolled `<textarea>`, no toolbar, no renderer, no account, and no network dependency while writing.
+
+## Local development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Writer runs at `http://localhost:7600`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Shortcuts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `⌘N` / `Ctrl+N` — create a new note
+- `⌘P` / `Ctrl+P` — switch between local notes
+- `⌘S` / `Ctrl+S` — force an immediate save
+- `⌘⇧S` / `Ctrl+Shift+S` — export the current note as `.txt`
 
-## Learn More
+## Storage model
 
-To learn more about Next.js, take a look at the following resources:
+Notes are persisted locally in IndexedDB. `localStorage` is only used to remember the currently active note ID.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+There is no backend, account system, cloud sync, or analytics in the writing path.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture
 
-## Deploy on Vercel
+- Next.js App Router
+- React 19
+- Tailwind CSS v4
+- Geist Mono
+- native browser IndexedDB
+- uncontrolled textarea for the text buffer
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The editor does not mirror its contents into React state. Keystrokes stay in the DOM text buffer and saves are debounced into IndexedDB, keeping typing independent from React rendering.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Main files
+
+- `src/components/writer.tsx` — editor, autosave, shortcuts, hidden note switcher
+- `src/lib/db.ts` — IndexedDB note storage
+- `src/app/page.tsx` — app entry
+- `src/app/globals.css` — Tailwind import and minimal global reset
+
+## Planned deployment
+
+Canonical domain: `writer.zohaibarsalan.me`.
