@@ -36,6 +36,8 @@ On macOS the primary modifier is `Cmd`; on Windows/Linux it is `Ctrl`. The short
 - `Mod+Shift+7/8` — numbered / bullet list
 - `Tab` / `Shift+Tab` — indent / outdent list items, up to five visible levels
 
+Unordered lists use a different marker at each supported depth: `•`, `◦`, `▪`, `▫`, `‣`.
+
 ## Deliberately limited Markdown
 
 Writer is not a general Markdown editor. Only this syntax auto-transforms while typing:
