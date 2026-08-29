@@ -76,25 +76,25 @@ export const WRITER_TRANSFORMERS: Transformer[] = [
 ];
 
 const editorTheme = {
-  paragraph: "mb-[0.9em] min-h-[1.8em] text-[15.5px] leading-[1.85] tracking-[0.006em] text-[#dedede]",
+  paragraph: "mb-[0.9em] min-h-[1.8em] text-[15.5px] leading-[1.85] tracking-[0.006em] text-[var(--writer-fg)]",
   heading: {
-    h1: "mt-[1.45em] mb-[0.55em] text-[26px] leading-[1.3] font-semibold tracking-[-0.025em] text-[#f1f1f1] first:mt-0",
-    h2: "mt-[1.35em] mb-[0.5em] text-[21px] leading-[1.35] font-semibold tracking-[-0.02em] text-[#ededed] first:mt-0",
-    h3: "mt-[1.25em] mb-[0.45em] text-[18px] leading-[1.4] font-medium tracking-[-0.015em] text-[#e9e9e9] first:mt-0",
+    h1: "mt-[1.45em] mb-[0.55em] text-[26px] leading-[1.3] font-semibold tracking-[-0.025em] text-[var(--writer-fg-strong)] first:mt-0",
+    h2: "mt-[1.35em] mb-[0.5em] text-[21px] leading-[1.35] font-semibold tracking-[-0.02em] text-[var(--writer-fg-strong)] first:mt-0",
+    h3: "mt-[1.25em] mb-[0.45em] text-[18px] leading-[1.4] font-medium tracking-[-0.015em] text-[var(--writer-fg-strong)] first:mt-0",
   },
-  quote: "my-[1.1em] border-l border-[#555] pl-4 text-[15.5px] leading-[1.8] text-[#aaa] italic",
-  code: "my-[1.15em] block overflow-x-auto border border-[#343434] bg-[#181818] px-4 py-3 font-mono text-[13px] leading-[1.7] tracking-[0.01em] text-[#d4d4d4] [tab-size:2]",
+  quote: "my-[1.1em] border-l border-[var(--writer-border-strong)] pl-4 text-[15.5px] leading-[1.8] text-[var(--writer-quote)] italic",
+  code: "my-[1.15em] block overflow-x-auto border border-[var(--writer-border)] bg-[var(--writer-code)] px-4 py-3 font-mono text-[13px] leading-[1.7] tracking-[0.01em] text-[var(--writer-fg)] [tab-size:2]",
   list: {
-    ul: "my-[0.9em] list-disc space-y-1.5 pl-6 text-[15.5px] leading-[1.75] text-[#d8d8d8] marker:text-[#777]",
-    ol: "my-[0.9em] list-decimal space-y-1.5 pl-6 text-[15.5px] leading-[1.75] text-[#d8d8d8] marker:text-[#777]",
-    listitem: "pl-1",
+    ul: "my-[0.9em] list-disc space-y-1.5 pl-7 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)]",
+    ol: "my-[0.9em] list-decimal space-y-1.5 pl-8 pr-1 text-[15.5px] leading-[1.75] text-[var(--writer-fg)] marker:text-[var(--writer-muted)] marker:[font-variant-numeric:tabular-nums]",
+    listitem: "pl-0.5",
     nested: { listitem: "list-none" },
   },
   text: {
-    bold: "font-semibold text-[#f0f0f0]",
+    bold: "font-semibold text-[var(--writer-fg-strong)]",
     italic: "italic",
     underline: "underline underline-offset-[3px]",
-    code: "border border-[#383838] bg-[#242424] px-1 py-0.5 font-mono text-[0.88em] text-[#ddd]",
+    code: "border border-[var(--writer-border-strong)] bg-[var(--writer-surface-2)] px-1 py-0.5 font-mono text-[0.88em] text-[var(--writer-fg)]",
   },
 };
 
@@ -145,11 +145,11 @@ export function RichEditor({
               spellCheck
               autoCapitalize="sentences"
               autoCorrect="on"
-              className="h-full w-full cursor-text overflow-y-auto overflow-x-hidden pb-8 font-mono text-[#dedede] caret-[#22c7f6] outline-none [scrollbar-width:none] selection:bg-[#22c7f6]/20 [&::-webkit-scrollbar]:hidden"
+              className="h-full w-full cursor-text overflow-y-auto overflow-x-auto pb-8 font-mono text-[var(--writer-fg)] caret-[var(--writer-accent)] outline-none [scrollbar-width:none] selection:bg-[var(--writer-selection)] [&::-webkit-scrollbar]:hidden"
             />
           }
           placeholder={
-            <div className="pointer-events-none absolute top-0 left-0 font-mono text-[15.5px] leading-[1.85] text-[#666]">
+            <div className="pointer-events-none absolute top-0 left-0 font-mono text-[15.5px] leading-[1.85] text-[var(--writer-muted-2)]">
               Start writing…
             </div>
           }

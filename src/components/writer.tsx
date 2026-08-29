@@ -1,6 +1,18 @@
 "use client";
 
 import { type EditorState, type LexicalEditor } from "lexical";
+import {
+  ArrowBigUp,
+  Command,
+  CornerDownLeft,
+  Delete,
+  Info,
+  Monitor,
+  Moon,
+  Option,
+  Sun,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   LOAD_NOTE_TAG,
@@ -22,6 +34,7 @@ import {
   saveNote,
   type NoteRecord,
 } from "@/lib/db";
+import { cycleThemeMode, getThemeMode, subscribeTheme, type ThemeMode } from "@/lib/theme";
 
 const CURRENT_NOTE_KEY = "writer.current-note";
 const WELCOME_NOTE = "Hey, welcome to writer.";
@@ -34,41 +47,33 @@ type IdleWindow = Window & {
 
 type Platform = "mac" | "other";
 type ShortcutToken = "mod" | "alt" | "shift" | "enter" | "backspace" | string;
+type ShortcutRow = readonly [string, readonly ShortcutToken[]];
 
-const shortcutGroups = [
-  {
-    title: "Notes",
-    rows: [
-      ["New note", ["mod", "enter"]],
-      ["Switch notes", ["mod", "shift", "enter"]],
-      ["Delete selected note", ["mod", "backspace"]],
-      ["Save now", ["mod", "S"]],
-      ["Export Markdown", ["mod", "shift", "S"]],
-    ],
-  },
-  {
-    title: "Text",
-    rows: [
-      ["Bold", ["mod", "B"]],
-      ["Italic", ["mod", "I"]],
-      ["Underline", ["mod", "U"]],
-      ["Inline code", ["mod", "E"]],
-    ],
-  },
-  {
-    title: "Blocks",
-    rows: [
-      ["Paragraph", ["mod", "alt", "0"]],
-      ["Heading 1", ["mod", "alt", "1"]],
-      ["Heading 2", ["mod", "alt", "2"]],
-      ["Heading 3", ["mod", "alt", "3"]],
-      ["Block quote", ["mod", "alt", "Q"]],
-      ["Code block", ["mod", "alt", "C"]],
-      ["Numbered list", ["mod", "shift", "7"]],
-      ["Bullet list", ["mod", "shift", "8"]],
-    ],
-  },
-] as const;
+const noteShortcutRows: readonly ShortcutRow[] = [
+  ["New note", ["mod", "enter"]],
+  ["Switch notes", ["mod", "K"]],
+  ["Delete selected note", ["mod", "backspace"]],
+  ["Save now", ["mod", "S"]],
+  ["Export Markdown", ["mod", "shift", "S"]],
+];
+
+const textShortcutRows: readonly ShortcutRow[] = [
+  ["Bold", ["mod", "B"]],
+  ["Italic", ["mod", "I"]],
+  ["Underline", ["mod", "U"]],
+  ["Inline code", ["mod", "E"]],
+];
+
+const blockShortcutRows: readonly ShortcutRow[] = [
+  ["Paragraph", ["mod", "alt", "0"]],
+  ["Heading 1", ["mod", "alt", "1"]],
+  ["Heading 2", ["mod", "alt", "2"]],
+  ["Heading 3", ["mod", "alt", "3"]],
+  ["Block quote", ["mod", "alt", "Q"]],
+  ["Code block", ["mod", "alt", "C"]],
+  ["Numbered list", ["mod", "shift", "7"]],
+  ["Bullet list", ["mod", "shift", "8"]],
+];
 
 const markdownRows = [
   ["# · ## · ###", "headings"],
@@ -90,15 +95,6 @@ function subscribePlatform() {
   return () => {};
 }
 
-function shortcutTokenLabel(platform: Platform, token: ShortcutToken): string {
-  if (token === "mod") return platform === "mac" ? "⌘" : "Ctrl";
-  if (token === "alt") return platform === "mac" ? "⌥" : "Alt";
-  if (token === "shift") return "Shift";
-  if (token === "enter") return "Enter";
-  if (token === "backspace") return platform === "mac" ? "⌫" : "Backspace";
-  return token;
-}
-
 function formatRelativeTime(timestamp: number): string {
   const delta = Date.now() - timestamp;
   const minute = 60_000;
@@ -110,10 +106,7 @@ function formatRelativeTime(timestamp: number): string {
   if (delta < day) return `${Math.floor(delta / hour)}h`;
   if (delta < day * 7) return `${Math.floor(delta / day)}d`;
 
-  return new Date(timestamp).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+  return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function notePreview(note: NoteRecord): string {
@@ -161,11 +154,18 @@ export function Writer() {
   const switcherInputRef = useRef<HTMLInputElement>(null);
 
   const platform = useSyncExternalStore<Platform>(subscribePlatform, detectPlatform, () => "mac");
+  const themeMode = useSyncExternalStore<ThemeMode>(subscribeTheme, getThemeMode, () => "system");
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [notes, setNotes] = useState<NoteRecord[]>([]);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const appShortcutRows = useMemo<readonly ShortcutRow[]>(() => [
+    ["About Writer", ["mod", "alt", "A"]],
+    [`Cycle theme · ${themeMode}`, ["mod", "alt", "T"]],
+  ], [themeMode]);
 
   const filteredNotes = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -175,11 +175,12 @@ export function Writer() {
     );
   }, [notes, query]);
 
-  const setSaveStatus = useCallback((status: "saved" | "saving" | "error") => {
+  const setSaveStatus = useCallback((status: "saved" | "saving" | "error", durationMs?: number) => {
     const element = saveStatusRef.current;
     if (!element) return;
     element.dataset.state = status;
-    element.textContent = status === "saved" ? "saved locally" : status === "saving" ? "saving" : "save failed";
+    if (status === "saved") element.textContent = durationMs === undefined ? "saved locally" : `saved in ${durationMs}ms`;
+    else element.textContent = status === "saving" ? "saving…" : "save failed";
   }, []);
 
   const updateStats = useCallback((stats: EditorStats) => {
@@ -195,14 +196,16 @@ export function Writer() {
     idleSaveRef.current = null;
   }, []);
 
-  const persistCurrent = useCallback(async () => {
+  const persistCurrent = useCallback(async (force = false) => {
     cancelScheduledSave();
     const current = currentNoteRef.current;
     const editor = editorRef.current;
-    if (!current || !editor) return;
+    const pending = pendingEditorStateRef.current;
+    if (!current || !editor || (!pending && !force)) return;
 
+    const startedAt = performance.now();
     try {
-      const editorState = pendingEditorStateRef.current ?? editor.getEditorState();
+      const editorState = pending ?? editor.getEditorState();
       const snapshot = snapshotEditorState(editorState);
       const saved = await saveNote({
         ...current,
@@ -211,10 +214,10 @@ export function Writer() {
         editorState: snapshot.serialized,
       });
       currentNoteRef.current = saved;
-      pendingEditorStateRef.current = editorState;
+      pendingEditorStateRef.current = null;
       localStorage.setItem(CURRENT_NOTE_KEY, saved.id);
       updateStats(snapshot.stats);
-      setSaveStatus("saved");
+      setSaveStatus("saved", Math.max(1, Math.round(performance.now() - startedAt)));
     } catch {
       setSaveStatus("error");
     }
@@ -245,13 +248,18 @@ export function Writer() {
     requestAnimationFrame(() => editor.focus(undefined, { defaultSelection: "rootEnd" }));
   }, [cancelScheduledSave, setSaveStatus]);
 
+  const closeOverlays = useCallback(() => {
+    setSwitcherOpen(false);
+    setShortcutsOpen(false);
+    setAboutOpen(false);
+  }, []);
+
   const createNewNote = useCallback(async () => {
     await persistCurrent();
     const note = await saveNote(createNoteRecord());
-    setSwitcherOpen(false);
-    setShortcutsOpen(false);
+    closeOverlays();
     loadNoteIntoEditor(note);
-  }, [loadNoteIntoEditor, persistCurrent]);
+  }, [closeOverlays, loadNoteIntoEditor, persistCurrent]);
 
   const openSwitcher = useCallback(async () => {
     await persistCurrent();
@@ -260,6 +268,7 @@ export function Writer() {
     setQuery("");
     setSelectedIndex(0);
     setShortcutsOpen(false);
+    setAboutOpen(false);
     setSwitcherOpen(true);
   }, [persistCurrent]);
 
@@ -314,7 +323,6 @@ export function Writer() {
       const allNotes = await listNotes();
       const currentId = localStorage.getItem(CURRENT_NOTE_KEY);
       let note = currentId ? await getNote(currentId) : undefined;
-
       if (!note) note = allNotes[0];
       if (!note) note = await saveNote(createNoteRecord(WELCOME_NOTE));
       loadNoteIntoEditor(note);
@@ -325,13 +333,12 @@ export function Writer() {
 
   const handleEditorChange = useCallback((editorState: EditorState, tags: Set<string>) => {
     pendingEditorStateRef.current = editorState;
-
     if (tags.has(LOAD_NOTE_TAG)) {
+      pendingEditorStateRef.current = null;
       updateStats(getEditorStats(editorState));
       setSaveStatus("saved");
       return;
     }
-
     scheduleSave();
   }, [scheduleSave, setSaveStatus, updateStats]);
 
@@ -343,13 +350,10 @@ export function Writer() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (shortcutsOpen) {
+        if (aboutOpen || shortcutsOpen || switcherOpen) {
           event.preventDefault();
-          setShortcutsOpen(false);
+          closeOverlays();
           requestAnimationFrame(() => editorRef.current?.focus());
-        } else if (switcherOpen) {
-          event.preventDefault();
-          closeSwitcher();
         }
         return;
       }
@@ -357,26 +361,47 @@ export function Writer() {
       const modifier = event.metaKey || event.ctrlKey;
       if (!modifier) return;
 
-      if (event.key === "/") {
+      const key = event.key.toLowerCase();
+      if (event.key === "/" && !event.altKey) {
         event.preventDefault();
         setSwitcherOpen(false);
+        setAboutOpen(false);
         setShortcutsOpen((open) => !open);
         return;
       }
 
-      if (event.key === "Enter" && !event.altKey) {
+      if (key === "k" && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
-        if (event.shiftKey) void openSwitcher();
-        else void createNewNote();
+        void openSwitcher();
         return;
       }
 
-      const key = event.key.toLowerCase();
-      if (key === "s") {
+      if (event.key === "Enter" && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        void createNewNote();
+        return;
+      }
+
+      if (event.altKey && key === "a") {
+        event.preventDefault();
+        setSwitcherOpen(false);
+        setShortcutsOpen(false);
+        setAboutOpen(true);
+        return;
+      }
+
+      if (event.altKey && key === "t") {
+        event.preventDefault();
+        cycleThemeMode();
+        return;
+      }
+
+      if (key === "s" && !event.altKey) {
         event.preventDefault();
         if (event.shiftKey) exportCurrent();
-        else void persistCurrent();
+        else void persistCurrent(true);
         return;
       }
 
@@ -390,7 +415,6 @@ export function Writer() {
         applyTextFormat(editor, "code");
         return;
       }
-
       if (event.altKey && event.code === "Digit0") {
         event.preventDefault();
         applyBlockFormat(editor, "paragraph");
@@ -434,7 +458,7 @@ export function Writer() {
 
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [closeSwitcher, createNewNote, exportCurrent, openSwitcher, persistCurrent, shortcutsOpen, switcherOpen]);
+  }, [aboutOpen, closeOverlays, createNewNote, exportCurrent, openSwitcher, persistCurrent, shortcutsOpen, switcherOpen]);
 
   useEffect(() => {
     const flush = () => {
@@ -470,19 +494,16 @@ export function Writer() {
     }
 
     if (!filteredNotes.length) return;
-
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setSelectedIndex((current) => (current + 1) % filteredNotes.length);
       return;
     }
-
     if (event.key === "ArrowUp") {
       event.preventDefault();
       setSelectedIndex((current) => (current - 1 + filteredNotes.length) % filteredNotes.length);
       return;
     }
-
     if (event.key === "Enter") {
       event.preventDefault();
       const selected = filteredNotes[Math.min(selectedIndex, filteredNotes.length - 1)];
@@ -490,15 +511,17 @@ export function Writer() {
     }
   };
 
+  const ThemeIcon = themeMode === "light" ? Sun : themeMode === "dark" ? Moon : Monitor;
+
   return (
-    <main className="min-h-dvh bg-[#1d1d1d] text-[#d8d8d8]">
+    <main className="min-h-dvh bg-[var(--writer-bg)] text-[var(--writer-fg)] transition-colors duration-150">
       <div className="mx-auto min-h-dvh w-full max-w-[620px] px-6 pt-[126px] pb-16 sm:px-5">
         <RichEditor onReady={handleEditorReady} onChange={handleEditorChange} />
       </div>
 
-      <footer className="fixed inset-x-0 bottom-0 z-20 flex h-9 items-center justify-between border-t border-[#333] bg-[#222]/95 px-3 font-mono text-[10px] tracking-[0.02em] text-[#767676] backdrop-blur-sm">
+      <footer className="fixed inset-x-0 bottom-0 z-20 flex h-9 items-center justify-between border-t border-[var(--writer-border)] bg-[var(--writer-footer)] px-3 font-mono text-[10px] tracking-[0.02em] text-[var(--writer-muted)] backdrop-blur-sm">
         <div className="flex items-center gap-2">
-          <span className="size-1.5 rounded-full bg-[#3d9d68]" aria-hidden="true" />
+          <span className="size-1.5 rounded-full bg-[var(--writer-save)]" aria-hidden="true" />
           <span ref={saveStatusRef} data-state="saved">saved locally</span>
         </div>
         <div className="flex items-center gap-3">
@@ -507,9 +530,10 @@ export function Writer() {
             type="button"
             onClick={() => {
               setSwitcherOpen(false);
+              setAboutOpen(false);
               setShortcutsOpen(true);
             }}
-            className="text-[#686868] transition-colors hover:text-[#aaa]"
+            className="text-[var(--writer-muted-2)] transition-colors hover:text-[var(--writer-fg-soft)]"
           >
             {platform === "mac" ? "⌘/ shortcuts" : "Ctrl+/ shortcuts"}
           </button>
@@ -517,18 +541,8 @@ export function Writer() {
       </footer>
 
       {switcherOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-4 pt-[18vh] backdrop-blur-[2px] [animation:writer-fade-in_120ms_ease-out]"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeSwitcher();
-          }}
-        >
-          <section
-            className="w-full max-w-[520px] border border-[#3a3a3a] bg-[#202020] shadow-2xl [animation:writer-pop-in_150ms_cubic-bezier(0.22,1,0.36,1)]"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Switch notes"
-          >
+        <Overlay onDismiss={closeSwitcher} top="18vh">
+          <section className="w-full max-w-[520px] border border-[var(--writer-border-strong)] bg-[var(--writer-surface)] shadow-2xl [animation:writer-pop-in_150ms_cubic-bezier(0.22,1,0.36,1)]" role="dialog" aria-modal="true" aria-label="Switch notes">
             <input
               ref={switcherInputRef}
               value={query}
@@ -538,135 +552,137 @@ export function Writer() {
               }}
               onKeyDown={handleSwitcherKeyDown}
               placeholder="Find a note…"
-              className="h-12 w-full border-0 border-b border-[#333] bg-transparent px-4 font-mono text-[13px] text-[#e5e5e5] caret-[#22c7f6] outline-none placeholder:text-[#666]"
+              className="h-12 w-full border-0 border-b border-[var(--writer-border)] bg-transparent px-4 font-mono text-[13px] text-[var(--writer-fg-strong)] caret-[var(--writer-accent)] outline-none placeholder:text-[var(--writer-muted-2)]"
             />
 
             <div className="max-h-[360px] overflow-y-auto p-1">
-              {filteredNotes.length ? (
-                filteredNotes.map((note, index) => {
-                  const selected = index === selectedIndex;
-                  return (
-                    <div
-                      key={note.id}
-                      onMouseEnter={() => setSelectedIndex(index)}
-                      className={`group flex items-stretch font-mono transition-colors ${selected ? "bg-[#2b2b2b] text-[#f0f0f0]" : "text-[#b5b5b5] hover:bg-[#272727]"}`}
+              {filteredNotes.length ? filteredNotes.map((note, index) => {
+                const selected = index === selectedIndex;
+                return (
+                  <div
+                    key={note.id}
+                    onMouseEnter={() => setSelectedIndex(index)}
+                    className={`group flex items-stretch font-mono transition-colors ${selected ? "bg-[var(--writer-selected)] text-[var(--writer-fg-strong)]" : "text-[var(--writer-fg-soft)] hover:bg-[var(--writer-hover)]"}`}
+                  >
+                    <button type="button" onClick={() => switchToNote(note)} className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-4 px-3 py-2.5 text-left">
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px]">{note.title}</span>
+                        <span className="mt-1 block truncate text-[10px] text-[var(--writer-muted)]">{notePreview(note)}</span>
+                      </span>
+                      <time className="pt-0.5 text-[9px] text-[var(--writer-muted-2)]" dateTime={new Date(note.updatedAt).toISOString()}>{formatRelativeTime(note.updatedAt)}</time>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${note.title}`}
+                      title="Delete note"
+                      onClick={() => void removeNote(note)}
+                      className={`grid w-10 shrink-0 place-items-center border-l border-[var(--writer-border-soft)] text-[var(--writer-muted-2)] transition-[color,opacity,background-color] hover:bg-[var(--writer-hover)] hover:text-[var(--writer-fg-soft)] focus-visible:text-[var(--writer-fg-soft)] ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => switchToNote(note)}
-                        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-4 px-3 py-2.5 text-left"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-[12px]">{note.title}</span>
-                          <span className="mt-1 block truncate text-[10px] text-[#707070]">{notePreview(note)}</span>
-                        </span>
-                        <time className="pt-0.5 text-[9px] text-[#666]" dateTime={new Date(note.updatedAt).toISOString()}>
-                          {formatRelativeTime(note.updatedAt)}
-                        </time>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${note.title}`}
-                        title="Delete note"
-                        onClick={() => void removeNote(note)}
-                        className={`grid w-10 shrink-0 place-items-center border-l border-[#303030] text-[#666] transition-[color,opacity,background-color] hover:bg-[#333] hover:text-[#bbb] focus-visible:text-[#bbb] ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </div>
-                  );
-                })
-              ) : (
-                <p className="px-3 py-6 text-center font-mono text-[10px] text-[#666]">No matching notes.</p>
-              )}
+                      <Trash2 className="size-3.5" strokeWidth={1.45} />
+                    </button>
+                  </div>
+                );
+              }) : <p className="px-3 py-6 text-center font-mono text-[10px] text-[var(--writer-muted-2)]">No matching notes.</p>}
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#333] px-3 py-2 font-mono text-[9px] text-[#666]">
+            <div className="flex items-center justify-between border-t border-[var(--writer-border)] px-3 py-2 font-mono text-[9px] text-[var(--writer-muted-2)]">
               <span>↑↓ move · ↵ open</span>
-              <span>{platform === "mac" ? "⌘↵ new · ⌘⌫ delete" : "Ctrl+Enter new · Ctrl+Backspace delete"} · esc close</span>
+              <span>{platform === "mac" ? "⌘K notes · ⌘↵ new · ⌘⌫ delete" : "Ctrl+K notes · Ctrl+Enter new · Ctrl+Backspace delete"} · esc close</span>
             </div>
           </section>
-        </div>
+        </Overlay>
       ) : null}
 
       {shortcutsOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-4 pt-[12vh] backdrop-blur-[2px] [animation:writer-fade-in_120ms_ease-out]"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShortcutsOpen(false);
-              requestAnimationFrame(() => editorRef.current?.focus());
-            }
-          }}
-        >
-          <section
-            className="w-full max-w-[560px] border border-[#3a3a3a] bg-[#202020] shadow-2xl [animation:writer-pop-in_150ms_cubic-bezier(0.22,1,0.36,1)]"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Keyboard shortcuts"
-          >
-            <header className="flex h-12 items-center justify-between border-b border-[#333] px-4 font-mono">
-              <span className="text-[12px] text-[#ddd]">Keyboard shortcuts</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setShortcutsOpen(false);
-                  requestAnimationFrame(() => editorRef.current?.focus());
-                }}
-                className="text-[10px] text-[#666] transition-colors hover:text-[#aaa]"
-              >
-                esc
-              </button>
-            </header>
-
-            <div className="grid max-h-[70dvh] grid-cols-1 gap-7 overflow-y-auto p-4 sm:grid-cols-2">
+        <Overlay onDismiss={() => { setShortcutsOpen(false); requestAnimationFrame(() => editorRef.current?.focus()); }} top="10vh">
+          <section className="w-full max-w-[600px] border border-[var(--writer-border-strong)] bg-[var(--writer-surface)] shadow-2xl [animation:writer-pop-in_150ms_cubic-bezier(0.22,1,0.36,1)]" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+            <DialogHeader title="Keyboard shortcuts" onClose={() => { setShortcutsOpen(false); requestAnimationFrame(() => editorRef.current?.focus()); }} />
+            <div className="grid max-h-[74dvh] grid-cols-1 gap-7 overflow-y-auto p-4 sm:grid-cols-2">
               <div className="space-y-6">
-                {shortcutGroups.slice(0, 2).map((group) => (
-                  <ShortcutGroup key={group.title} title={group.title} rows={group.rows} platform={platform} />
-                ))}
+                <ShortcutGroup title="Notes" rows={noteShortcutRows} platform={platform} />
+                <ShortcutGroup title="Text" rows={textShortcutRows} platform={platform} />
+                <ShortcutGroup title="App" rows={appShortcutRows} platform={platform} />
               </div>
               <div className="space-y-6">
-                <ShortcutGroup title={shortcutGroups[2].title} rows={shortcutGroups[2].rows} platform={platform} />
+                <ShortcutGroup title="Blocks" rows={blockShortcutRows} platform={platform} />
                 <div>
-                  <h2 className="mb-2 font-mono text-[9px] tracking-[0.08em] text-[#666] uppercase">Type Markdown</h2>
-                  <div className="border-t border-[#303030]">
+                  <h2 className="mb-2 font-mono text-[9px] tracking-[0.08em] text-[var(--writer-muted-2)] uppercase">Type Markdown</h2>
+                  <div className="border-t border-[var(--writer-border-soft)]">
                     {markdownRows.map(([syntax, meaning]) => (
-                      <div key={syntax} className="flex min-h-8 items-center justify-between border-b border-[#303030] font-mono text-[10px]">
-                        <kbd className="text-[#bbb]">{syntax}</kbd>
-                        <span className="text-[#696969]">{meaning}</span>
+                      <div key={syntax} className="flex min-h-8 items-center justify-between border-b border-[var(--writer-border-soft)] font-mono text-[10px]">
+                        <kbd className="text-[var(--writer-fg-soft)]">{syntax}</kbd>
+                        <span className="text-[var(--writer-muted-2)]">{meaning}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
             </div>
-
-            <footer className="border-t border-[#333] px-4 py-2.5 font-mono text-[9px] text-[#666]">
+            <footer className="border-t border-[var(--writer-border)] px-4 py-2.5 font-mono text-[9px] text-[var(--writer-muted-2)]">
               {platform === "mac" ? "⌘/" : "Ctrl+/"} toggles this sheet · only the Markdown syntax listed here transforms
             </footer>
           </section>
-        </div>
+        </Overlay>
+      ) : null}
+
+      {aboutOpen ? (
+        <Overlay onDismiss={() => { setAboutOpen(false); requestAnimationFrame(() => editorRef.current?.focus()); }} top="16vh">
+          <section className="w-full max-w-[520px] border border-[var(--writer-border-strong)] bg-[var(--writer-surface)] shadow-2xl [animation:writer-pop-in_150ms_cubic-bezier(0.22,1,0.36,1)]" role="dialog" aria-modal="true" aria-label="About Writer">
+            <DialogHeader title="About Writer" icon={<Info className="size-3.5" strokeWidth={1.5} />} onClose={() => { setAboutOpen(false); requestAnimationFrame(() => editorRef.current?.focus()); }} />
+            <div className="space-y-5 p-4 font-mono text-[11px] leading-[1.75] text-[var(--writer-fg-soft)]">
+              <p>Writer is a local-first scrapbook for ideas, fragments and notes. The writing surface stays quiet; everything else lives behind the keyboard.</p>
+              <div className="grid border-y border-[var(--writer-border-soft)] text-[10px]">
+                <AboutRow label="Storage" value="IndexedDB · this browser" />
+                <AboutRow label="Network" value="none in the writing path" />
+                <AboutRow label="Formatting" value="H1–H3 · quote · code · lists · inline" />
+                <AboutRow label="Autosave" value="320ms debounce + idle write" />
+              </div>
+              <button type="button" onClick={() => cycleThemeMode()} className="flex w-full items-center justify-between border border-[var(--writer-border)] bg-[var(--writer-surface-2)] px-3 py-2 text-left transition-colors hover:bg-[var(--writer-hover)]">
+                <span className="flex items-center gap-2 text-[var(--writer-fg)]"><ThemeIcon className="size-3.5" strokeWidth={1.45} /> Theme</span>
+                <span className="text-[var(--writer-muted)]">{themeMode} · click to cycle</span>
+              </button>
+              <p className="text-[var(--writer-muted)]">No account. No backend. No analytics. Export Markdown whenever you want the file outside the browser.</p>
+            </div>
+          </section>
+        </Overlay>
       ) : null}
     </main>
   );
 }
 
-function ShortcutGroup({
-  title,
-  rows,
-  platform,
-}: {
-  title: string;
-  rows: readonly (readonly [string, readonly ShortcutToken[]])[];
-  platform: Platform;
-}) {
+function Overlay({ children, onDismiss, top }: { children: React.ReactNode; onDismiss: () => void; top: string }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 backdrop-blur-[2px] [animation:writer-fade-in_120ms_ease-out]"
+      style={{ paddingTop: top }}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onDismiss(); }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function DialogHeader({ title, icon, onClose }: { title: string; icon?: React.ReactNode; onClose: () => void }) {
+  return (
+    <header className="flex h-12 items-center justify-between border-b border-[var(--writer-border)] px-4 font-mono">
+      <span className="flex items-center gap-2 text-[12px] text-[var(--writer-fg-strong)]">{icon}{title}</span>
+      <button type="button" onClick={onClose} className="text-[10px] text-[var(--writer-muted-2)] transition-colors hover:text-[var(--writer-fg-soft)]">esc</button>
+    </header>
+  );
+}
+
+function AboutRow({ label, value }: { label: string; value: string }) {
+  return <div className="flex min-h-8 items-center justify-between gap-4 border-b border-[var(--writer-border-soft)] last:border-b-0"><span className="text-[var(--writer-muted)]">{label}</span><span className="text-right text-[var(--writer-fg-soft)]">{value}</span></div>;
+}
+
+function ShortcutGroup({ title, rows, platform }: { title: string; rows: readonly ShortcutRow[]; platform: Platform }) {
   return (
     <div>
-      <h2 className="mb-2 font-mono text-[9px] tracking-[0.08em] text-[#666] uppercase">{title}</h2>
-      <div className="border-t border-[#303030]">
+      <h2 className="mb-2 font-mono text-[9px] tracking-[0.08em] text-[var(--writer-muted-2)] uppercase">{title}</h2>
+      <div className="border-t border-[var(--writer-border-soft)]">
         {rows.map(([label, shortcut]) => (
-          <div key={label} className="flex min-h-9 items-center justify-between gap-4 border-b border-[#303030] font-mono text-[10px]">
-            <span className="text-[#999]">{label}</span>
+          <div key={label} className="flex min-h-9 items-center justify-between gap-4 border-b border-[var(--writer-border-soft)] font-mono text-[10px]">
+            <span className="text-[var(--writer-muted)]">{label}</span>
             <ShortcutKeycaps platform={platform} tokens={shortcut} />
           </div>
         ))}
@@ -678,22 +694,23 @@ function ShortcutGroup({
 function ShortcutKeycaps({ platform, tokens }: { platform: Platform; tokens: readonly ShortcutToken[] }) {
   return (
     <span className="flex items-center gap-1">
-      {tokens.map((token, index) => (
-        <kbd
-          key={`${token}-${index}`}
-          className="inline-flex min-h-5 min-w-5 items-center justify-center border border-[#3a3a3a] bg-[#252525] px-1.5 text-[9px] leading-none text-[#c4c4c4]"
-        >
-          {shortcutTokenLabel(platform, token)}
-        </kbd>
-      ))}
+      {tokens.map((token, index) => <Keycap key={`${token}-${index}`} platform={platform} token={token} />)}
     </span>
   );
 }
 
-function TrashIcon() {
+function Keycap({ platform, token }: { platform: Platform; token: ShortcutToken }) {
+  const iconClass = "size-3";
+  let content: React.ReactNode = token;
+  if (token === "mod") content = platform === "mac" ? <Command className={iconClass} strokeWidth={1.55} /> : "Ctrl";
+  else if (token === "alt") content = platform === "mac" ? <Option className={iconClass} strokeWidth={1.55} /> : "Alt";
+  else if (token === "shift") content = <ArrowBigUp className={iconClass} strokeWidth={1.5} />;
+  else if (token === "enter") content = <CornerDownLeft className={iconClass} strokeWidth={1.5} />;
+  else if (token === "backspace") content = <Delete className={iconClass} strokeWidth={1.5} />;
+
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.2">
-      <path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 6.5v5M8 6.5v5M11 6.5v5M4.5 4.5l.5 9h6l.5-9" />
-    </svg>
+    <kbd className="inline-flex min-h-5 min-w-5 items-center justify-center border border-[var(--writer-border-strong)] bg-[var(--writer-surface-2)] px-1.5 text-[9px] leading-none text-[var(--writer-fg-soft)]">
+      {content}
+    </kbd>
   );
 }
