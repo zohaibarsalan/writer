@@ -1,8 +1,8 @@
 # Writer
 
-A tiny local-first scratchpad for getting ideas down without opening a full notes app.
+A tiny local-first scrapbook for ideas, fragments, notes, and things that are not worth opening a full notes app for.
 
-Writer stays almost completely out of the way: no account, no backend, no renderer mode, and no permanent formatting toolbar. The page is the editor; everything else is behind keyboard shortcuts.
+Writer is deliberately quiet: one writing surface, a small status bar, and everything else behind the keyboard.
 
 ## Local development
 
@@ -13,61 +13,71 @@ pnpm dev
 
 Writer runs at `http://localhost:7600`.
 
-## Shortcuts
+## Keyboard model
 
-Press `⌘/` (`Ctrl+/`) inside Writer for the full shortcut sheet.
+Writer uses browser-safe shortcuts rather than fighting Chrome/Safari over reserved keys such as `Cmd+N` and `Cmd+P`.
 
-Core shortcuts:
+On macOS the primary modifier is `Cmd`; on Windows/Linux it is `Ctrl`.
 
-- `⌘N` — new note
-- `⌘P` — switch notes
-- `⌘S` — save immediately
-- `⌘⇧S` — export Markdown
-- `⌘B` / `⌘I` / `⌘U` — bold / italic / underline
-- `⌘E` — inline code
-- `⌘⌥1` / `2` / `3` — heading 1 / 2 / 3
-- `⌘⌥Q` — block quote
-- `⌘⌥C` — code block
-- `⌘⇧7` / `⌘⇧8` — numbered / bullet list
+- `Mod+Enter` — new note
+- `Mod+Shift+Enter` — switch notes
+- `Mod+Backspace` — delete the selected note while the note switcher is open and search is empty
+- `Mod+S` — save immediately
+- `Mod+Shift+S` — export Markdown
+- `Mod+/` — keyboard shortcut sheet
+- `Mod+B` / `Mod+I` / `Mod+U` — bold / italic / underline
+- `Mod+E` — inline code
+- `Mod+Alt+0` — paragraph
+- `Mod+Alt+1/2/3` — H1 / H2 / H3
+- `Mod+Alt+Q` — block quote
+- `Mod+Alt+C` — code block
+- `Mod+Shift+7/8` — numbered / bullet list
 
-Markdown shortcuts also transform into real rich blocks while typing: `# `, `## `, `### `, `> `, triple backticks, `- `, and `1. `.
+The shortcut sheet renders macOS keycaps (`Cmd`, `Option`) or Windows/Linux equivalents (`Ctrl`, `Alt`) from the detected platform.
 
-## Storage model
+## Deliberately limited Markdown
 
-Notes are persisted locally in IndexedDB. `localStorage` only remembers the active note ID.
+Writer is not a general Markdown editor. Only this syntax auto-transforms while typing:
+
+- `# `, `## `, `### ` — H1–H3
+- `> ` — block quote
+- triple backticks — code block
+- `- ` — bullet list
+- `1. ` — numbered list
+- `**bold**`
+- `*italic*`
+- inline backticks — inline code
+
+For example, `#### ` is intentionally just text.
+
+## Storage
+
+Notes live entirely in IndexedDB. `localStorage` only remembers the active note ID.
 
 Each note stores:
 
-- serialized Lexical editor state for exact rich-text restoration
-- Markdown for portable export/fallback
-- plain text for titles, searching, previews, and stats
+- Lexical editor state for lossless rich formatting
+- Markdown for export and migration
+- plain text for titles/search/previews
 
-Existing plain-text notes are migrated into the rich editor when opened.
+Older textarea notes are migrated when opened.
 
-There is no backend, account system, cloud sync, or analytics in the writing path.
+There is no backend, account, analytics, or network dependency in the writing path.
 
 ## Performance model
 
-The rich editor uses Lexical. Writer does not mirror the document into React component state.
+The editor uses Lexical, but document contents are not mirrored into React state.
 
-On each edit, Writer keeps Lexical's immutable `EditorState` snapshot in a ref and updates the tiny status-bar stats directly. Markdown and JSON serialization are deferred until the debounced autosave runs, then pushed into `requestIdleCallback` when the browser supports it. Keystrokes therefore do not wait on IndexedDB or serialization work.
+On each edit Writer only keeps the latest immutable editor-state snapshot in a ref and resets the autosave timer. Expensive work—plain-text extraction, word/character/block stats, Markdown export, JSON serialization, and IndexedDB writes—runs after a short idle pause rather than on every keystroke.
 
-## Stack
-
-- Next.js App Router
-- React 19
-- Tailwind CSS v4
-- Lexical
-- Geist Mono
-- native browser IndexedDB
+Pending work is flushed when the page becomes hidden or is being left.
 
 ## Main files
 
-- `src/components/writer.tsx` — note lifecycle, autosave, shortcuts, stats, dialogs
-- `src/components/rich-editor.tsx` — Lexical editor, rich blocks, Markdown transforms
-- `src/lib/db.ts` — IndexedDB storage and note metadata
-- `src/app/page.tsx` — app entry
-- `src/app/globals.css` — Tailwind import and minimal globals
+- `src/components/writer.tsx` — note lifecycle, persistence scheduling, switcher, shortcuts and status UI
+- `src/components/rich-editor.tsx` — Lexical configuration and the intentionally restricted formatting surface
+- `src/lib/db.ts` — IndexedDB note storage
+- `src/app/globals.css` — Tailwind import plus the tiny global editor reset/animations
 
 ## Planned deployment
 

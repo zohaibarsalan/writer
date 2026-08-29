@@ -1,7 +1,6 @@
 "use client";
 
-import { CodeHighlightNode, CodeNode, $createCodeNode } from "@lexical/code";
-import { LinkNode } from "@lexical/link";
+import { $createCodeNode, CodeHighlightNode, CodeNode } from "@lexical/code";
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -11,25 +10,33 @@ import {
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
-  TRANSFORMERS,
+  BOLD_STAR,
+  CODE,
+  HEADING,
+  INLINE_CODE,
+  ITALIC_STAR,
+  ORDERED_LIST,
+  QUOTE,
+  UNORDERED_LIST,
+  type ElementTransformer,
+  type Transformer,
 } from "@lexical/markdown";
-import { $setBlocksType } from "@lexical/selection";
+import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { ContentEditable } from "@lexical/react/LexicalContentEditable";
+import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { ListPlugin } from "@lexical/react/LexicalListPlugin";
+import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
+import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import {
   $createHeadingNode,
   $createQuoteNode,
   HeadingNode,
   QuoteNode,
 } from "@lexical/rich-text";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { ContentEditable } from "@lexical/react/LexicalContentEditable";
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
-import { ListPlugin } from "@lexical/react/LexicalListPlugin";
-import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import { $setBlocksType } from "@lexical/selection";
 import {
   $createParagraphNode,
   $getRoot,
@@ -52,6 +59,22 @@ export type EditorStats = {
 
 export type BlockFormat = "paragraph" | "h1" | "h2" | "h3" | "quote" | "code";
 
+const WRITER_HEADING: ElementTransformer = {
+  ...HEADING,
+  regExp: /^(#{1,3})\s/,
+};
+
+export const WRITER_TRANSFORMERS: Transformer[] = [
+  WRITER_HEADING,
+  QUOTE,
+  UNORDERED_LIST,
+  ORDERED_LIST,
+  CODE,
+  INLINE_CODE,
+  BOLD_STAR,
+  ITALIC_STAR,
+];
+
 const editorTheme = {
   paragraph: "mb-[0.9em] min-h-[1.8em] text-[15.5px] leading-[1.85] tracking-[0.006em] text-[#dedede]",
   heading: {
@@ -67,12 +90,10 @@ const editorTheme = {
     listitem: "pl-1",
     nested: { listitem: "list-none" },
   },
-  link: "text-[#dcdcdc] underline decoration-[#666] underline-offset-4 hover:decoration-[#aaa]",
   text: {
     bold: "font-semibold text-[#f0f0f0]",
     italic: "italic",
     underline: "underline underline-offset-[3px]",
-    strikethrough: "line-through decoration-[#888]",
     code: "border border-[#383838] bg-[#242424] px-1 py-0.5 font-mono text-[0.88em] text-[#ddd]",
   },
 };
@@ -103,11 +124,11 @@ export function RichEditor({
   onChange,
 }: {
   onReady: (editor: LexicalEditor) => void;
-  onChange: (editorState: EditorState, stats: EditorStats, tags: Set<string>) => void;
+  onChange: (editorState: EditorState, tags: Set<string>) => void;
 }) {
   const initialConfig = {
     namespace: "writer",
-    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, CodeHighlightNode, LinkNode],
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, CodeHighlightNode],
     theme: editorTheme,
     onError(error: Error) {
       throw error;
@@ -136,14 +157,10 @@ export function RichEditor({
         />
         <HistoryPlugin />
         <ListPlugin />
-        <LinkPlugin />
-        <MarkdownShortcutPlugin transformers={TRANSFORMERS} />
+        <MarkdownShortcutPlugin transformers={WRITER_TRANSFORMERS} />
         <OnChangePlugin
           ignoreSelectionChange
-          onChange={(editorState, _editor, tags) => {
-            const stats = editorState.read(calculateStats);
-            onChange(editorState, stats, tags);
-          }}
+          onChange={(editorState, _editor, tags) => onChange(editorState, tags)}
         />
         <EditorBridge onReady={onReady} />
       </div>
@@ -166,7 +183,7 @@ export function loadNoteState(editor: LexicalEditor, serializedState: string | u
     () => {
       const root = $getRoot();
       root.clear();
-      if (markdown.trim()) $convertFromMarkdownString(markdown, TRANSFORMERS, root, true);
+      if (markdown.trim()) $convertFromMarkdownString(markdown, WRITER_TRANSFORMERS, root, true);
       if (root.getChildrenSize() === 0) root.append($createParagraphNode());
       root.selectEnd();
     },
@@ -179,11 +196,15 @@ export function snapshotEditorState(editorState: EditorState) {
     const root = $getRoot();
     return {
       plainText: root.getTextContent(),
-      markdown: $convertToMarkdownString(TRANSFORMERS, root, true),
+      markdown: $convertToMarkdownString(WRITER_TRANSFORMERS, root, true),
       serialized: JSON.stringify(editorState.toJSON()),
       stats: calculateStats(),
     };
   });
+}
+
+export function getEditorStats(editorState: EditorState): EditorStats {
+  return editorState.read(calculateStats);
 }
 
 export function applyBlockFormat(editor: LexicalEditor, format: BlockFormat) {

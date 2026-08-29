@@ -107,3 +107,10 @@ export async function listNotes(): Promise<NoteRecord[]> {
   const notes = await requestResult(request);
   return notes.sort((a, b) => b.updatedAt - a.updatedAt);
 }
+
+export async function deleteNote(id: string): Promise<void> {
+  const db = await openDatabase();
+  const transaction = db.transaction(STORE_NOTES, "readwrite");
+  transaction.objectStore(STORE_NOTES).delete(id);
+  await transactionDone(transaction);
+}
